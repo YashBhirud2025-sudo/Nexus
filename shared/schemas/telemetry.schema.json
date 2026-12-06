@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TelemetrySnapshot",
+  "type": "object",
+  "required": ["timestamp", "iso_time", "hostname", "uptime_seconds", "cpu", "ram", "disks", "disk_io", "battery", "gpu", "sensors", "network"],
+  "properties": {
+    "timestamp": { "type": "number" },
+    "iso_time": { "type": "string" },
+    "hostname": { "type": "string" },
+    "uptime_seconds": { "type": "number" },
+    "cpu": {
+      "type": "object",
+      "required": ["utilization_percent", "logical_cores"],
+      "properties": {
+        "utilization_percent": { "type": "number" },
+        "per_core_percent": { "type": "array", "items": { "type": "number" } },
+        "frequency_mhz": { "type": ["number", "null"] },
+        "physical_cores": { "type": ["integer", "null"] },
+        "logical_cores": { "type": "integer" }
+      }
+    },
+    "ram": {
+      "type": "object",
+      "required": ["total_bytes", "used_bytes", "available_bytes", "percent"]
+    },
+    "gpu": {
+      "type": "object",
+      "required": ["available"]
+    },
+    "sensors": {
+      "type": "object",
+      "required": ["readings"]
+    },
+    "network": {
+      "type": "object",
+      "required": ["download_bps", "upload_bps", "download_mbps", "upload_mbps", "total_bytes_recv", "total_bytes_sent", "interfaces"]
+    }
+  }
+}

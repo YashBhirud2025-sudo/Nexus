@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#060908">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>NEXUS</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+  <link rel="apple-touch-icon" href="/assets/icon-192.png">
+  <link rel="stylesheet" href="/css/style.css?v=10">
+</head>
+<body>
+  <!-- Minimal Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot" id="conn-dot"></span>
+      <span class="brand-title">NEXUS</span>
+      <span class="brand-host" id="host-label">OFFLINE</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn btn-xs btn-primary hidden" id="btn-topbar-ctrl" type="button" title="Disconnect remote control">CTRL: ON</button>
+      <span class="badge" id="ws-badge">--</span>
+      <button class="btn btn-xs btn-ghost" id="btn-fullscreen" type="button" title="Fullscreen">FULL</button>
+      <button class="btn btn-xs btn-ghost" id="btn-nav-drawer" type="button">MENU</button>
+    </div>
+  </header>
+
+  <!-- Pairing Overlay -->
+  <section class="panel auth-panel hidden" id="auth-view">
+    <div class="card">
+      <div class="card-head">
+        <h2>PAIR DEVICE</h2>
+        <span class="tag">LOCKED</span>
+      </div>
+      <p class="muted">Enter the 6-digit pairing PIN from your laptop terminal.</p>
+      <form id="pair-form" class="stack">
+        <label class="field">
+          <span>DEVICE</span>
+          <input type="text" id="pair-device-name" value="Mobile Controller" maxlength="64" required>
+        </label>
+        <label class="field">
+          <span>PIN</span>
+          <input type="text" id="pair-code" inputmode="numeric" pattern="[0-9]{4,12}" placeholder="000000" maxlength="12" required>
+        </label>
+        <button class="btn btn-primary" type="submit">CONNECT</button>
+      </form>
+      <div class="status-msg" id="pair-status"></div>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="main-wrap hidden" id="app-views">
+    <!-- 1. HOME -->
+    <section class="view active" data-view="home">
+      <div class="grid-2">
+        <div class="card metric-card">
+          <span class="label">CPU</span>
+          <div class="big-val" id="home-cpu">--%</div>
+          <div class="bar"><div class="bar-fill" id="home-cpu-bar"></div></div>
+        </div>
+        <div class="card metric-card">
+          <span class="label">RAM</span>
+          <div class="big-val" id="home-ram">--%</div>
+          <div class="bar"><div class="bar-fill" id="home-ram-bar"></div></div>
+        </div>
+        <div class="card metric-card">
+          <span class="label">GPU</span>
+          <div class="big-val" id="home-gpu">--%</div>
+          <div class="sub" id="home-vram">-- MB</div>
+        </div>
+        <div class="card metric-card">
+          <span class="label">TEMP</span>
+          <div class="big-val" id="home-temp">-- &deg;C</div>
+          <div class="sub" id="home-acpi">ACPI: --</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>STATUS</h3>
+          <span class="tag" id="home-ip">--</span>
+        </div>
+        <div class="kv-grid">
+          <div><span class="label">UPTIME</span><span id="home-uptime">--</span></div>
+          <div><span class="label">BATTERY</span><span id="home-battery">--</span></div>
+          <div><span class="label">DOWN</span><span id="home-dl">-- Mbps</span></div>
+          <div><span class="label">UP</span><span id="home-ul">-- Mbps</span></div>
+        </div>
+      </div>
+
+      <div class="btn-grid">
+        <button class="btn" data-nav="remote" type="button">TRACKPAD</button>
+        <button class="btn" data-nav="gamepad" type="button">GAMEPAD</button>
+        <button class="btn" data-nav="processes" type="button">WINDOWS</button>
+        <button class="btn btn-warn" id="quick-lock-btn" type="button">LOCK PC</button>
+      </div>
+      <div class="top-sp">
+        <button class="btn" id="quick-mute-btn" type="button" style="width:100%">MUTE AUDIO</button>
+      </div>
+    </section>
+
+    <!-- 2. MONITOR -->
+    <section class="view" data-view="monitor">
+      <div class="card">
+        <div class="card-head"><h3>CPU &amp; RAM</h3><span class="tag" id="mon-cpu-freq">-- MHz</span></div>
+        <div class="kv-grid">
+          <div><span class="label">CPU</span><span id="mon-cpu-pct">--%</span></div>
+          <div><span class="label">CORES</span><span id="mon-cpu-cores">--</span></div>
+          <div><span class="label">USED</span><span id="mon-ram-used">--</span></div>
+          <div><span class="label">FREE</span><span id="mon-ram-avail">--</span></div>
+        </div>
+        <div class="core-grid" id="mon-core-bars"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>GPU</h3><span class="tag" id="mon-gpu-driver">--</span></div>
+        <div class="kv-grid">
+          <div><span class="label">MODEL</span><span id="mon-gpu-name">--</span></div>
+          <div><span class="label">LOAD / PWR</span><span id="mon-gpu-util">--</span></div>
+          <div><span class="label">VRAM</span><span id="mon-gpu-vram">--</span></div>
+          <div><span class="label">TEMP</span><span id="mon-gpu-temp">--</span></div>
+        </div>
+        <div class="muted small" id="mon-gpu-note"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>SENSORS</h3></div>
+        <div id="mon-sensors-list" class="stack-sm"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>DISKS</h3><span class="tag" id="mon-disk-io">R: -- | W: --</span></div>
+        <div id="mon-disks-list" class="stack-sm"></div>
+      </div>
+    </section>
+
+    <!-- 3. REMOTE INPUT -->
+    <section class="view" data-view="remote">
+      <div class="card">
+        <div class="row-between">
+          <button class="btn btn-primary" id="btn-remote-toggle" type="button">ENABLE CONTROL</button>
+          <span class="tag" id="remote-session-tag">DISABLED</span>
+          <label class="inline-range">
+            <span>SENS</span>
+            <input type="range" id="trackpad-sens" min="0.5" max="4" step="0.25" value="1.75">
+          </label>
+        </div>
+        <div class="status-msg" id="remote-feedback"></div>
+      </div>
+
+      <div class="card">
+        <div class="trackpad-area" id="trackpad-surface">
+          <div class="trackpad-hint">TOUCHPAD &bull; TAP = CLICK &bull; 2-FINGER = RIGHT</div>
+        </div>
+        <div class="btn-row-3">
+          <button class="btn" id="btn-left-click" type="button">LEFT</button>
+          <button class="btn" id="btn-scroll-up" type="button">&uarr; SCROLL</button>
+          <button class="btn" id="btn-right-click" type="button">RIGHT</button>
+        </div>
+        <div class="btn-row-3">
+          <button class="btn" id="btn-dbl-click" type="button">2x CLICK</button>
+          <button class="btn" id="btn-scroll-down" type="button">&darr; SCROLL</button>
+          <button class="btn" id="btn-alt-tab" type="button">ALT+TAB</button>
+        </div>
+        <div class="btn-row-3">
+          <button class="btn" id="btn-prev-tab" type="button">PREV TAB</button>
+          <button class="btn" id="btn-win-tab" type="button">WIN+TAB</button>
+          <button class="btn" id="btn-next-tab" type="button">NEXT TAB</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>OPEN WINDOWS</h3>
+          <button class="btn btn-xs" id="btn-remote-refresh-wins" type="button">REFRESH</button>
+        </div>
+        <div id="remote-windows-list" class="stack-sm"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>KEYBOARD</h3>
+          <button class="btn btn-xs btn-primary" id="btn-live-type-toggle" type="button">LIVE: ON</button>
+        </div>
+        <div class="row-gap">
+          <input type="text" id="remote-text-input" placeholder="Type live to laptop (Enter sends)..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+          <button class="btn btn-primary" id="btn-send-text" type="button">SEND</button>
+        </div>
+        <div class="btn-grid-sm">
+          <button class="btn btn-xs" data-key="enter" type="button">ENTER</button>
+          <button class="btn btn-xs" data-key="backspace" type="button">BKSP</button>
+          <button class="btn btn-xs" data-key="tab" type="button">TAB</button>
+          <button class="btn btn-xs" data-key="escape" type="button">ESC</button>
+          <button class="btn btn-xs" data-key="up" type="button">&uarr;</button>
+          <button class="btn btn-xs" data-key="down" type="button">&darr;</button>
+          <button class="btn btn-xs" data-key="left" type="button">&larr;</button>
+          <button class="btn btn-xs" data-key="right" type="button">&rarr;</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>CLIPBOARD &amp; SNAPSHOT</h3></div>
+        <div class="row-gap">
+          <input type="text" id="clipboard-input" placeholder="Clipboard text...">
+          <button class="btn btn-xs" id="btn-clip-pull" type="button">PULL</button>
+          <button class="btn btn-xs btn-primary" id="btn-clip-push" type="button">PUSH</button>
+        </div>
+        <div class="row-gap top-sp">
+          <select id="display-select"></select>
+          <button class="btn btn-xs" id="btn-take-screenshot" type="button">SCREENSHOT</button>
+        </div>
+        <div id="screenshot-box" class="screenshot-box hidden">
+          <img id="screenshot-img" alt="Laptop screenshot">
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. PROCESSES & WINDOWS -->
+    <section class="view" data-view="processes">
+      <div class="card">
+        <div class="card-head"><h3>OPEN WINDOWS</h3><button class="btn btn-xs" id="btn-refresh-procs" type="button">REFRESH</button></div>
+        <div class="status-msg" id="windows-feedback"></div>
+        <div id="windows-list" class="stack-sm"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>LAUNCH APP</h3></div>
+        <div class="row-gap">
+          <select id="approved-apps-select"></select>
+          <button class="btn btn-xs btn-primary" id="btn-launch-app" type="button">OPEN</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>PROCESSES</h3></div>
+        <div class="row-gap">
+          <input type="text" id="proc-search" placeholder="Search name or PID...">
+          <select id="proc-sort">
+            <option value="cpu">CPU</option>
+            <option value="memory">RAM</option>
+            <option value="name">Name</option>
+            <option value="pid">PID</option>
+          </select>
+        </div>
+        <div id="processes-list" class="stack-sm top-sp"></div>
+      </div>
+    </section>
+
+    <!-- 5. NETWORK -->
+    <section class="view" data-view="network">
+      <div class="card">
+        <div class="card-head"><h3>NETWORK</h3><span class="tag" id="net-active-iface">--</span></div>
+        <div class="kv-grid">
+          <div><span class="label">DOWNLOAD</span><span id="net-dl-mbps">--</span></div>
+          <div><span class="label">UPLOAD</span><span id="net-ul-mbps">--</span></div>
+          <div><span class="label">LAN DL / UL</span><span id="net-lan-rates">--</span></div>
+          <div><span class="label">IP</span><span id="net-local-ip">--</span></div>
+          <div><span class="label">TOTAL RX</span><span id="net-total-rx">--</span></div>
+          <div><span class="label">TOTAL TX</span><span id="net-total-tx">--</span></div>
+        </div>
+        <div class="muted small" id="net-wifi-note"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>INTERFACES</h3></div>
+        <div id="net-ifaces-list" class="stack-sm"></div>
+      </div>
+    </section>
+
+    <!-- 6. ANALYTICS -->
+    <section class="view" data-view="analytics">
+      <div class="card">
+        <div class="card-head">
+          <h3>ANALYTICS</h3>
+          <div class="row-gap">
+            <select id="analytics-range">
+              <option value="60">1m</option>
+              <option value="300" selected>5m</option>
+              <option value="900">15m</option>
+              <option value="3600">1h</option>
+            </select>
+            <button class="btn btn-xs" id="btn-refresh-analytics" type="button">SYNC</button>
+          </div>
+        </div>
+        <div class="kv-grid" id="analytics-peaks"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>CPU &amp; RAM (%)</h3></div>
+        <canvas id="chart-cpu-ram" height="135"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>GPU &amp; TEMPS</h3></div>
+        <canvas id="chart-gpu-temp" height="135"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>NETWORK (Mbps)</h3></div>
+        <canvas id="chart-network" height="135"></canvas>
+      </div>
+    </section>
+
+    <!-- 7. MEDIA -->
+    <section class="view" data-view="media">
+      <div class="card">
+        <div class="card-head"><h3>MEDIA</h3><span class="tag" id="media-status-tag">--</span></div>
+        <div class="media-meta">
+          <div class="media-title" id="media-title">No active session</div>
+          <div class="muted" id="media-artist">--</div>
+          <div class="muted small" id="media-app">--</div>
+        </div>
+        <div class="btn-row-3 top-sp">
+          <button class="btn" data-media="previous" type="button">PREV</button>
+          <button class="btn btn-primary" data-media="play_pause" type="button">PLAY / PAUSE</button>
+          <button class="btn" data-media="next" type="button">NEXT</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>VOLUME</h3><span class="tag" id="media-vol-tag">--%</span></div>
+        <div class="row-gap">
+          <input type="range" id="media-vol-slider" min="0" max="100" value="50">
+          <button class="btn btn-xs" id="btn-media-mute" type="button">MUTE</button>
+        </div>
+        <div class="status-msg" id="media-feedback"></div>
+      </div>
+    </section>
+
+    <!-- 8. FILES -->
+    <section class="view" data-view="files">
+      <div class="card">
+        <div class="card-head"><h3>FILES</h3></div>
+        <div class="row-gap">
+          <select id="files-root-select"></select>
+          <button class="btn btn-xs" id="files-up-btn" type="button">UP</button>
+          <button class="btn btn-xs" id="files-refresh-btn" type="button">REFRESH</button>
+        </div>
+        <div class="muted small top-sp" id="files-cwd">/</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>UPLOAD</h3></div>
+        <div class="row-gap">
+          <input type="file" id="files-upload-input">
+          <button class="btn btn-xs btn-primary" id="files-upload-btn" type="button">SEND</button>
+        </div>
+        <div class="bar top-sp"><div class="bar-fill" id="files-upload-bar"></div></div>
+        <div class="status-msg" id="files-status"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>CONTENTS</h3></div>
+        <div id="files-list" class="stack-sm"></div>
+      </div>
+    </section>
+
+    <!-- 9. SYSTEM -->
+    <section class="view" data-view="system">
+      <div class="card">
+        <div class="card-head"><h3>SYSTEM POWER</h3></div>
+        <div class="btn-grid">
+          <button class="btn btn-warn" id="sys-lock-btn" type="button">LOCK</button>
+          <button class="btn btn-warn" id="sys-sleep-btn" type="button">SLEEP</button>
+          <button class="btn btn-danger" id="sys-restart-btn" type="button">RESTART</button>
+          <button class="btn btn-danger" id="sys-shutdown-btn" type="button">SHUT DOWN</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>DISPLAY &amp; POWER</h3></div>
+        <div class="row-gap">
+          <span class="label">BRIGHT</span>
+          <input type="range" id="sys-bright-slider" min="0" max="100" value="70">
+          <span class="tag" id="sys-bright-tag">--</span>
+        </div>
+        <div class="row-gap top-sp">
+          <select id="sys-power-plan"></select>
+          <button class="btn btn-xs btn-primary" id="sys-power-apply" type="button">APPLY</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>WINDOWS SETTINGS</h3></div>
+        <div class="btn-grid" id="sys-settings-grid"></div>
+        <div class="status-msg" id="sys-feedback"></div>
+      </div>
+    </section>
+
+    <!-- 10. SETTINGS -->
+    <section class="view" data-view="settings">
+      <div class="card">
+        <div class="card-head"><h3>DEVICE &amp; SYNC</h3></div>
+        <div class="kv-grid">
+          <div><span class="label">DEVICE</span><span id="set-device-name">--</span></div>
+          <div><span class="label">PERMS</span><span id="set-perms">--</span></div>
+        </div>
+        <div class="row-gap top-sp">
+          <span class="label">RATE</span>
+          <select id="set-refresh-ms">
+            <option value="1000">1s</option>
+            <option value="2000" selected>2s</option>
+            <option value="5000">5s</option>
+            <option value="10000">10s</option>
+          </select>
+          <button class="btn btn-xs btn-danger" id="btn-unpair-local" type="button">UNPAIR</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>PAIRED DEVICES</h3><button class="btn btn-xs" id="btn-load-sessions" type="button">LOAD</button></div>
+        <div id="settings-sessions-list" class="stack-sm"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>AUDIT LOG</h3><button class="btn btn-xs" id="btn-load-audit" type="button">LOAD</button></div>
+        <div id="settings-audit-list" class="stack-sm"></div>
+      </div>
+    </section>
+
+    <!-- 11. LIVE CLOCK (Time, Date & Day only) -->
+    <section class="view" data-view="clock">
+      <div class="clock-stage">
+        <div class="clock-day" id="clock-day">---</div>
+        <div class="clock-time">
+          <span id="clock-hms">--:--:--</span>
+          <span class="clock-ampm" id="clock-ampm">--</span>
+        </div>
+        <div class="clock-date" id="clock-date">-- --- ----</div>
+      </div>
+    </section>
+
+    <!-- 12. PLAYSTATION DUALSHOCK CONTROLLER + GYRO -->
+    <section class="view" data-view="gamepad">
+      <div class="ps-top-strip">
+        <button class="btn btn-xs btn-primary" id="btn-game-control" type="button">ENABLE</button>
+        <select id="game-preset">
+          <option value="fps">FPS</option>
+          <option value="racing">RACE</option>
+          <option value="retro">RETRO</option>
+        </select>
+        <select id="game-gyro-mode">
+          <option value="off">GYRO OFF</option>
+          <option value="aim">GYRO AIM</option>
+          <option value="tilt_steer">TILT A/D</option>
+          <option value="tilt_wasd">TILT WASD</option>
+        </select>
+        <button class="btn btn-xs" id="btn-gyro-cal" type="button">ZERO</button>
+        <button class="btn btn-xs" id="btn-gyro-invert" type="button">INV:N</button>
+        <span class="tag" id="game-sensor-tag">OFF</span>
+        <button class="btn btn-xs btn-primary" id="btn-pad-fullscreen" type="button">FULL PAD</button>
+      </div>
+      <div class="ps-sens-row">
+        <span class="label">SENS</span>
+        <input type="range" id="game-gyro-sens" min="0.5" max="4" step="0.25" value="1.6">
+        <span class="status-msg" id="game-feedback" style="margin:0 0 0 8px;"></span>
+      </div>
+
+      <!-- DualShock Shoulder Triggers -->
+      <div class="ps-shoulders">
+        <div class="ps-sh-pair">
+          <button class="btn ps-trigger" data-psbtn="l2" type="button">L2 <span class="ps-hint">AIM</span></button>
+          <button class="btn ps-bumper" data-psbtn="l1" type="button">L1 <span class="ps-hint">Q</span></button>
+        </div>
+        <div class="ps-sh-pair">
+          <button class="btn ps-bumper" data-psbtn="r1" type="button">R1 <span class="ps-hint">E</span></button>
+          <button class="btn ps-trigger" data-psbtn="r2" type="button">R2 <span class="ps-hint">FIRE</span></button>
+        </div>
+      </div>
+
+      <!-- DualShock Body: Left (D-Pad + L3) | Center (Touchpad + Share/Options/PS) | Right (Symbols + R3) -->
+      <div class="ps-body">
+        <div class="ps-side ps-left">
+          <div class="ps-dpad">
+            <button class="ps-dp ps-dp-up" data-dpad="up" type="button">&#9650;</button>
+            <button class="ps-dp ps-dp-left" data-dpad="left" type="button">&#9664;</button>
+            <div class="ps-dp-center"></div>
+            <button class="ps-dp ps-dp-right" data-dpad="right" type="button">&#9654;</button>
+            <button class="ps-dp ps-dp-down" data-dpad="down" type="button">&#9660;</button>
+          </div>
+          <div class="ps-stick-wrap">
+            <div class="stick-base ps-stick" id="pad-stick">
+              <div class="stick-ring"></div>
+              <div class="stick-knob" id="pad-knob"></div>
+            </div>
+            <button class="btn btn-xs ps-l3r3" data-psbtn="l3" type="button">L3 <span class="ps-hint">SHIFT</span></button>
+          </div>
+        </div>
+
+        <div class="ps-center">
+          <div class="ps-meta-row">
+            <button class="btn ps-pill-btn" data-psbtn="share" type="button">SHARE</button>
+            <button class="btn ps-pill-btn" data-psbtn="options" type="button">OPT</button>
+          </div>
+          <div class="ps-touchpad" id="ps-touchpad">
+            <span>TOUCHPAD</span>
+          </div>
+          <button class="btn ps-home-btn" data-psbtn="ps" type="button">PS</button>
+        </div>
+
+        <div class="ps-side ps-right">
+          <div class="ps-diamond">
+            <button class="ps-face ps-tri" data-psbtn="tri" type="button">&#9651;<span class="ps-hint">F</span></button>
+            <button class="ps-face ps-sqr" data-psbtn="sqr" type="button">&#9633;<span class="ps-hint">R</span></button>
+            <button class="ps-face ps-cir" data-psbtn="cir" type="button">&#9675;<span class="ps-hint">CTRL</span></button>
+            <button class="ps-face ps-crs" data-psbtn="crs" type="button">&#10005;<span class="ps-hint">JUMP</span></button>
+          </div>
+          <div class="ps-stick-wrap">
+            <div class="stick-base ps-stick" id="pad-rstick">
+              <div class="stick-ring"></div>
+              <div class="stick-knob" id="pad-rknob"></div>
+            </div>
+            <button class="btn btn-xs ps-l3r3" data-psbtn="r3" type="button">R3 <span class="ps-hint">MELEE</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Minimal All-Modules Drawer -->
+  <div class="drawer-backdrop hidden" id="nav-drawer">
+    <div class="drawer-panel">
+      <div class="card-head">
+        <h3>MODULES</h3>
+        <button class="btn btn-xs" id="btn-close-drawer" type="button">X</button>
+      </div>
+      <div class="nav-grid">
+        <button class="nav-tile" data-nav="home" type="button">HOME</button>
+        <button class="nav-tile" data-nav="remote" type="button">REMOTE</button>
+        <button class="nav-tile" data-nav="gamepad" type="button">GAMEPAD</button>
+        <button class="nav-tile" data-nav="clock" type="button">CLOCK</button>
+        <button class="nav-tile" data-nav="processes" type="button">WINDOWS</button>
+        <button class="nav-tile" data-nav="media" type="button">MEDIA</button>
+        <button class="nav-tile" data-nav="monitor" type="button">MONITOR</button>
+        <button class="nav-tile" data-nav="network" type="button">NETWORK</button>
+        <button class="nav-tile" data-nav="analytics" type="button">GRAPHS</button>
+        <button class="nav-tile" data-nav="files" type="button">FILES</button>
+        <button class="nav-tile" data-nav="system" type="button">SYSTEM</button>
+        <button class="nav-tile" data-nav="settings" type="button">SETTINGS</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div class="modal-backdrop hidden" id="confirm-modal">
+    <div class="modal-card">
+      <h3 id="confirm-title">CONFIRM</h3>
+      <p id="confirm-message" class="muted"></p>
+      <div class="row-between top-sp">
+        <button class="btn" id="confirm-cancel" type="button">CANCEL</button>
+        <button class="btn btn-danger" id="confirm-ok" type="button">CONFIRM</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Single Unified Scrollable Bottom Dock -->
+  <nav class="bottombar hidden" id="bottom-nav">
+    <button class="tab-btn active" data-nav="home" type="button">HOME</button>
+    <button class="tab-btn" data-nav="remote" type="button">REMOTE</button>
+    <button class="tab-btn" data-nav="gamepad" type="button">GAME</button>
+    <button class="tab-btn" data-nav="clock" type="button">CLOCK</button>
+    <button class="tab-btn" data-nav="processes" type="button">WINDOWS</button>
+    <button class="tab-btn" data-nav="media" type="button">MEDIA</button>
+    <button class="tab-btn" data-nav="monitor" type="button">MONITOR</button>
+    <button class="tab-btn" data-nav="network" type="button">NET</button>
+    <button class="tab-btn" data-nav="analytics" type="button">GRAPHS</button>
+    <button class="tab-btn" data-nav="files" type="button">FILES</button>
+    <button class="tab-btn" data-nav="system" type="button">SYSTEM</button>
+    <button class="tab-btn" data-nav="settings" type="button">SET</button>
+  </nav>
+
+  <script src="/js/api.js?v=10"></script>
+  <script src="/js/charts.js?v=10"></script>
+  <script src="/js/trackpad.js?v=10"></script>
+  <script src="/js/gamepad.js?v=10"></script>
+  <script src="/js/app.js?v=10"></script>
+</body>
+</html>
